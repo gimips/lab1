@@ -33,7 +33,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define BUTTON_QUEUE_LEN 5
-#define BUTTON_MSG_SIZE sizeof(unit8_t) 
+#define BUTTON_MSG_SIZE sizeof(uint8_t) 
 
 #define TIMER_SEM_MAX_COUNT 5
 #define BUTTON_SEM_MAX_COUNT 1
