@@ -32,7 +32,11 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define BUTTON_QUEUE_LEN 5
+#define BUTTON_MSG_SIZE sizeof(unit8_t) 
 
+#define TIMER_SEM_MAX_COUNT 5
+#define BUTTON_SEM_MAX_COUNT 1
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -148,8 +152,8 @@ int main(void)
   /* USER CODE END RTOS_MUTEX */
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
-  semButtonHandle = osSemaphoreNew(1, 0, &sem_attributes);
-  semTimerHandle  = osSemaphoreNew(100, 0, &sem_attributes);
+  semButtonHandle = osSemaphoreNew(BUTTON_SEM_MAX_COUNT, 0, &sem_attributes);
+  semTimerHandle  = osSemaphoreNew(TIMER_SEM_MAX_COUNT, 0, &sem_attributes);
   /* USER CODE END RTOS_SEMAPHORES */
 
   /* USER CODE BEGIN RTOS_TIMERS */
@@ -157,7 +161,7 @@ int main(void)
   /* USER CODE END RTOS_TIMERS */
 
   /* USER CODE BEGIN RTOS_QUEUES */
-  ButtonQueueHandle = osMessageQueueNew(100, sizeof(uint8_t), &queue_attributes);
+  ButtonQueueHandle = osMessageQueueNew(BUTTON_QUEUE_LEN, BUTTON_MSG_SIZE, &queue_attributes);
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
