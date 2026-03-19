@@ -391,12 +391,12 @@ void StartTask1(void *argument)
   for(;;) {
     if (osMessageQueueGet(ButtonQueueHandle, &msg, NULL, osWaitForever) == osOK) {
       if (osMutexAcquire(Mutex_LEDHandle, osWaitForever) == osOK) {
-        if (msg == 1) { // Long press: 10Hz for 5s (100 toggles, 50ms interval)
+        if (msg == 1) {  // Long press: 10Hz for 5s (100 toggles, 50ms interval)
           for(int i = 0; i < 100; i++) {
             HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_14);
             osDelay(50);
           }
-        } else { // Normal press: original blinking (e.g., 1Hz for 5s)
+        } else {  // Normal press: original blinking (e.g., 1Hz for 5s)
           for(int i = 0; i < 10; i++) {
             HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_14);
             osDelay(500);
