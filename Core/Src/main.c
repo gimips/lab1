@@ -70,11 +70,20 @@ const osMutexAttr_t Mutex_LED_attributes = {
   .name = "Mutex_LED"
 };
 /* USER CODE BEGIN PV */
-osSemaphoreId_t semButtonHandle;
 osSemaphoreId_t semTimerHandle;
+osSemaphoreId_t semButtonHandle;
+osMessageQueueId_t ButtonQueueHandle;
 
 const osSemaphoreAttr_t sem_attributes = { .name = "BinarySem" };
-const osMutexAttr_t mutex_attributes = { .name = "LEDMutex" };
+const osMessageQueueAttr_t queue_attributes = { .name = "ButtonQueue" };
+
+/* Definitions for ButtonHandlerTask */
+osThreadId_t ButtonHandlerTaskHandle;
+const osThreadAttr_t ButtonHandlerTask_attributes = {
+  .name = "ButtonHandlerTask",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityBelowNormal,
+};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -86,7 +95,7 @@ void StartTask1(void *argument);
 void StartTask2(void *argument);
 
 /* USER CODE BEGIN PFP */
-
+void StartButtonHandlerTask(void *argument);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -139,7 +148,7 @@ int main(void)
   /* USER CODE END RTOS_MUTEX */
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
-  semButtonHandle = osSemaphoreNew(100, 0, &sem_attributes);
+  semButtonHandle = osSemaphoreNew(1, 0, &sem_attributes);
   semTimerHandle  = osSemaphoreNew(100, 0, &sem_attributes);
   /* USER CODE END RTOS_SEMAPHORES */
 
@@ -148,7 +157,7 @@ int main(void)
   /* USER CODE END RTOS_TIMERS */
 
   /* USER CODE BEGIN RTOS_QUEUES */
-  /* add queues, ... */
+  ButtonQueueHandle = osMessageQueueNew(100, sizeof(uint8_t), &queue_attributes);
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
@@ -163,6 +172,8 @@ int main(void)
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
+  /* creation of ButtonHandlerTask */
+  ButtonHandlerTaskHandle = osThreadNew(StartButtonHandlerTask, NULL, &ButtonHandlerTask_attributes);
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -315,6 +326,33 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
         osSemaphoreRelease(semButtonHandle);
     }
 }
+void StartButtonHandlerTask(void *argument)
+{
+  uint8_t msg;
+  for(;;) {
+    if (osSemaphoreAcquire(semButtonHandle, osWaitForever) == osOK) {
+      uint32_t startTick = osKernelGetTickCount();
+      
+      // Debounce
+      osDelay(50);
+      
+      // Wait for release (PC13 is low when pressed)
+      while (HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == GPIO_PIN_RESET) {
+        osDelay(10);
+      }
+      
+      uint32_t duration = osKernelGetTickCount() - startTick;
+      
+      if (duration >= 1000) {
+        msg = 1; // Long press
+      } else {
+        msg = 0; // Short press
+      }
+      
+      osMessageQueuePut(ButtonQueueHandle, &msg, 0, 0);
+    }
+  }
+}
 /* USER CODE END 4 */
 
 /* USER CODE BEGIN Header_StartDefaultTask */
@@ -345,12 +383,20 @@ void StartDefaultTask(void *argument)
 void StartTask1(void *argument)
 {
   /* USER CODE BEGIN StartTask1 */
+  uint8_t msg;
   for(;;) {
-    if (osSemaphoreAcquire(semButtonHandle, osWaitForever) == osOK) {
+    if (osMessageQueueGet(ButtonQueueHandle, &msg, NULL, osWaitForever) == osOK) {
       if (osMutexAcquire(Mutex_LEDHandle, osWaitForever) == osOK) {
-        for(int i = 0; i < 10; i++) {
-          HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_14);
-          osDelay(500);
+        if (msg == 1) { // Long press: 10Hz for 5s (100 toggles, 50ms interval)
+          for(int i = 0; i < 100; i++) {
+            HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_14);
+            osDelay(50);
+          }
+        } else { // Normal press: original blinking (e.g., 1Hz for 5s)
+          for(int i = 0; i < 10; i++) {
+            HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_14);
+            osDelay(500);
+          }
         }
         osMutexRelease(Mutex_LEDHandle);
       }
